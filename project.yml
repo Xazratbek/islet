@@ -1,0 +1,107 @@
+name: Islet
+options:
+  bundleIdPrefix: uz.xazratbek
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  Islet:
+    type: application
+    platform: macOS
+    sources:
+      - path: Islet
+        excludes:
+          - "Helpers/MediaRemoteAdapter/**"
+          - "Helpers/FanHelper/**"
+          - "Resources/Models/**"
+      - path: Islet/Helpers/MediaRemoteAdapter/mediaremote-adapter.pl
+        buildPhase: resources
+      # The ArcFace Core ML model, added explicitly so Xcode compiles the .mlpackage
+      # into ArcFace.mlmodelc (the glob above would otherwise recurse into its internals).
+      - path: Islet/Resources/Models/ArcFace.mlpackage
+    settings:
+      base:
+        PRODUCT_NAME: Islet
+        PRODUCT_BUNDLE_IDENTIFIER: uz.xazratbek.Islet
+        MARKETING_VERSION: "1.2.0"
+        CURRENT_PROJECT_VERSION: "3"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Islet/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        SWIFT_OBJC_BRIDGING_HEADER: ""
+    info:
+      path: Islet/Info.plist
+      properties:
+        CFBundleDisplayName: Islet
+        CFBundleName: Islet
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: Personal use
+        NSCalendarsFullAccessUsageDescription: Islet shows your upcoming events and meeting reminders in the notch.
+        NSCameraUsageDescription: Islet uses the camera for the Mirror tab and the Face ID-style unlock animation. Frames never leave your Mac.
+        NSBluetoothAlwaysUsageDescription: Islet shows a notch alert when Bluetooth devices like AirPods connect.
+        NSAppleEventsUsageDescription: Islet favorites songs in Music and controls media playback in other apps.
+        NSRemindersFullAccessUsageDescription: Islet shows and edits your reminders in the To-Do tab.
+        NSLocationUsageDescription: Islet uses your approximate location to show local weather.
+        NSLocationWhenInUseUsageDescription: Islet uses your approximate location to show local weather.
+        NSServices:
+          - NSMenuItem:
+              default: Add to Islet Shelf
+            NSMessage: addToShelf
+            NSPortName: Islet
+            NSRequiredContext: {}
+            NSSendFileTypes:
+              - public.item
+    postCompileScripts:
+      - name: Build MediaRemote adapter
+        basedOnDependencyAnalysis: true
+        inputFiles:
+          - $(SRCROOT)/Islet/Helpers/MediaRemoteAdapter/MediaRemoteAdapter.m
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/libMediaRemoteAdapter.dylib
+        script: |
+          set -e
+          OUT="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          mkdir -p "$OUT"
+          xcrun clang -dynamiclib -fobjc-arc -O2 \
+            -framework Foundation \
+            -arch arm64e -arch arm64 \
+            -mmacosx-version-min=26.0 \
+            -o "$OUT/libMediaRemoteAdapter.dylib" \
+            "${SRCROOT}/Islet/Helpers/MediaRemoteAdapter/MediaRemoteAdapter.m"
+          codesign --force --sign - "$OUT/libMediaRemoteAdapter.dylib"
+      - name: Build fan helper
+        basedOnDependencyAnalysis: true
+        inputFiles:
+          - $(SRCROOT)/Islet/Helpers/FanHelper/islet_fan_helper.c
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/IsletFanHelper
+        script: |
+          set -e
+          OUT="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Helpers"
+          mkdir -p "$OUT"
+          xcrun clang -O2 \
+            -framework IOKit -framework CoreFoundation \
+            -arch arm64 -arch x86_64 \
+            -mmacosx-version-min=26.0 \
+            -o "$OUT/IsletFanHelper" \
+            "${SRCROOT}/Islet/Helpers/FanHelper/islet_fan_helper.c"
+          codesign --force --sign - "$OUT/IsletFanHelper"
