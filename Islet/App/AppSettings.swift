@@ -88,6 +88,54 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// The key held for push-to-talk dictation. A quick tap instead starts hands-free dictation.
+enum DictationKey: String, CaseIterable, Identifiable {
+    case off, rightOption, rightCommand, fn
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .rightOption: "Right \u{2325}"
+        case .rightCommand: "Right \u{2318}"
+        case .fn: "fn"
+        }
+    }
+}
+
+/// Script hint for Parakeet v3: it narrows the decoder to Latin or Cyrillic tokens, which stops
+/// short phrases from coming out in the wrong alphabet. Auto lets the model pick.
+enum VoiceLanguage: String, CaseIterable, Identifiable {
+    case auto, english, russian
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .auto: "Automatic"
+        case .english: "English"
+        case .russian: "Russian"
+        }
+    }
+}
+
+/// Which microphone dictation records from. Bluetooth headsets drop to a low-quality call
+/// profile and take 1–2 s to open their mic (the first words are lost), so the MacBook's own
+/// microphone is the default.
+enum VoiceMicrophone: String, CaseIterable, Identifiable {
+    case builtIn, systemDefault
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .builtIn: "MacBook microphone"
+        case .systemDefault: "System default"
+        }
+    }
+}
+
 enum AppDefaults {
     static let notificationApps = [
         "ru.keepcoder.Telegram",
@@ -186,6 +234,20 @@ final class AppSettings {
     var faceScanCamera: Bool { didSet { save(faceScanCamera, "faceScanCamera") } }
     var faceScanEnrolled: Bool { didSet { save(faceScanEnrolled, "faceScanEnrolled") } }
 
+    // Voice (Parakeet speech-to-text)
+    var dictationEnabled: Bool { didSet { save(dictationEnabled, "dictationEnabled") } }
+    var dictationKey: DictationKey { didSet { save(dictationKey.rawValue, "dictationKey") } }
+    var dictationRestoreClipboard: Bool { didSet { save(dictationRestoreClipboard, "dictationRestoreClipboard") } }
+    var voiceLanguage: VoiceLanguage { didSet { save(voiceLanguage.rawValue, "voiceLanguage") } }
+    var voiceMicrophone: VoiceMicrophone { didSet { save(voiceMicrophone.rawValue, "voiceMicrophone") } }
+    var voiceReminders: Bool { didSet { save(voiceReminders, "voiceReminders") } }
+    var callCaptions: Bool { didSet { save(callCaptions, "callCaptions") } }
+    var callCaptionsIncludeMe: Bool { didSet { save(callCaptionsIncludeMe, "callCaptionsIncludeMe") } }
+    var saveCallTranscripts: Bool { didSet { save(saveCallTranscripts, "saveCallTranscripts") } }
+
+    /// Any feature that needs the Parakeet model loaded.
+    var anyVoiceFeature: Bool { dictationEnabled || callCaptions || voiceReminders }
+
     private init() {
         openOnHover = Self.load("openOnHover", true)
         hoverDelay = Self.load("hoverDelay", 0.12)
@@ -258,6 +320,16 @@ final class AppSettings {
         unlockAnimation = Self.load("unlockAnimation", true)
         faceScanCamera = Self.load("faceScanCamera", true)
         faceScanEnrolled = Self.load("faceScanEnrolled", false)
+
+        dictationEnabled = Self.load("dictationEnabled", true)
+        dictationKey = DictationKey(rawValue: Self.load("dictationKey", "rightOption")) ?? .rightOption
+        dictationRestoreClipboard = Self.load("dictationRestoreClipboard", true)
+        voiceLanguage = VoiceLanguage(rawValue: Self.load("voiceLanguage", "auto")) ?? .auto
+        voiceMicrophone = VoiceMicrophone(rawValue: Self.load("voiceMicrophone", "builtIn")) ?? .builtIn
+        voiceReminders = Self.load("voiceReminders", true)
+        callCaptions = Self.load("callCaptions", true)
+        callCaptionsIncludeMe = Self.load("callCaptionsIncludeMe", false)
+        saveCallTranscripts = Self.load("saveCallTranscripts", false)
     }
 
     func isTabEnabled(_ tab: ExpandedTab) -> Bool {

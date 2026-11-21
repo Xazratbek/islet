@@ -14,6 +14,7 @@ enum Permissions {
         case screenRecording = "Privacy_ScreenCapture"
         case location = "Privacy_LocationServices"
         case reminders = "Privacy_Reminders"
+        case microphone = "Privacy_Microphone"
     }
 
     static var hasAccessibility: Bool { AXIsProcessTrusted() }

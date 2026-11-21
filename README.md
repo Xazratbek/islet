@@ -29,6 +29,11 @@ The notch shows one island at a time. It expands for incoming calls, notificatio
 - **System**: CPU and GPU temperatures from the SMC, plus manual fan control.
 - **Mirror**: the camera as a mirror.
 
+**Voice (NVIDIA Parakeet v3, on-device).** Speech-to-text runs on the Neural Engine through [FluidAudio](https://github.com/FluidInference/FluidAudio)'s Core ML port of Parakeet TDT 0.6B v3. The model (~480 MB) downloads on first use, and audio never leaves the Mac. It understands 25 European languages, including English and Russian (Uzbek is not supported).
+- **Dictation**: hold Right Option and speak, then release to type the text into the active app. Tap the key once for hands-free mode and tap again to finish. Esc cancels. The live transcript appears under the notch.
+- **Live call captions**: during a detected call, what the other side says appears under the notch. You can also caption your own microphone and save each call's transcript.
+- **Voice reminders**: a mic button in the To-Do tab, or Shift together with the dictation key. "Call Anna tomorrow at 5 pm" becomes a reminder due at that time.
+
 **Face unlock (experimental).** Unlocks the Mac with your face from the lock screen. An ArcFace Core ML model does the recognition and liveness checks. Your login password is stored in the Keychain, encrypted with AES-GCM under a key gated by Touch ID.
 
 **Other**

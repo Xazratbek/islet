@@ -419,6 +419,7 @@ struct PermissionsSettingsPane: View {
     @State private var bluetooth = BluetoothService.isAuthorized
     @State private var screenRecording = AudioSpectrumService.hasPermission
     @State private var reminders = RemindersService.authorizationStatus == .fullAccess
+    @State private var microphone = MicrophoneCapture.permission == .authorized
     @State private var location = false
 
     var body: some View {
@@ -478,12 +479,27 @@ struct PermissionsSettingsPane: View {
                 }
                 row(
                     symbol: "waveform", color: .purple, title: "Screen & System Audio Recording",
-                    detail: "Music-reactive visualizer. Islet only analyses sound levels; nothing is recorded.",
+                    detail: "Music-reactive visualizer and live call captions. Audio is analysed on this Mac; nothing is saved unless you turn on call transcripts.",
                     granted: screenRecording
                 ) {
                     Button("Grant…") {
                         AudioSpectrumService.requestPermission()
                         Permissions.open(.screenRecording)
+                    }
+                }
+                row(
+                    symbol: "mic.fill", color: .pink, title: "Microphone",
+                    detail: "Dictation, voice reminders and captioning your side of a call. Transcribed on this Mac.",
+                    granted: microphone
+                ) {
+                    Button("Allow") {
+                        Task { @MainActor in
+                            if MicrophoneCapture.permission == .notDetermined {
+                                microphone = await MicrophoneCapture.requestPermission()
+                            } else {
+                                Permissions.open(.microphone)
+                            }
+                        }
                     }
                 }
                 row(
@@ -522,6 +538,7 @@ struct PermissionsSettingsPane: View {
                 bluetooth = BluetoothService.isAuthorized
                 screenRecording = AudioSpectrumService.hasPermission
                 reminders = RemindersService.authorizationStatus == .fullAccess
+                microphone = MicrophoneCapture.permission == .authorized
                 location = [.authorizedAlways, .authorized].contains(model.weather.locationStatus)
                 try? await Task.sleep(for: .seconds(1.5))
             }

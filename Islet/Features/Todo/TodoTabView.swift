@@ -14,12 +14,25 @@ struct TodoTabView: View {
                     Image(systemName: "plus.circle.fill")
                         .font(.system(size: 15))
                         .foregroundStyle(.orange)
-                    TextField("New Reminder", text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white)
-                        .focused($isFieldFocused)
-                        .onSubmit(add)
+                    if isDictatingReminder {
+                        // Live transcript while a reminder is being spoken.
+                        Text(model.dictation.displayText)
+                            .font(.system(size: 13))
+                            .foregroundStyle(model.dictation.preview.isEmpty ? .white.opacity(0.45) : .white)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        TextField("New Reminder", text: $draft)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white)
+                            .focused($isFieldFocused)
+                            .onSubmit(add)
+                    }
+                    if model.settings.voiceReminders && draft.isEmpty {
+                        VoiceReminderButton()
+                    }
                     if !draft.isEmpty {
                         Button("Add", action: add)
                             .buttonStyle(IslandPillButtonStyle(tint: .orange))
@@ -71,6 +84,15 @@ struct TodoTabView: View {
                     .buttonStyle(IslandPillButtonStyle(tint: .orange))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var isDictatingReminder: Bool {
+        let dictation = model.dictation
+        guard dictation.target == .reminder else { return false }
+        switch dictation.phase {
+        case .listening, .transcribing, .failed: return true
+        default: return false
         }
     }
 

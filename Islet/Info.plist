@@ -40,6 +40,8 @@
 	<string>Islet uses your approximate location to show local weather.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Islet uses your approximate location to show local weather.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Islet transcribes your voice on this Mac for dictation, call captions and voice reminders. Audio never leaves your Mac.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Islet shows and edits your reminders in the To-Do tab.</string>
 	<key>NSServices</key>

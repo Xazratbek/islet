@@ -20,6 +20,10 @@ final class VisualCallDetector {
         var lastCheck = Date.distantPast
         var buttons: [CallWindowScanner.Control: CGPoint] = [:]
         var pid: pid_t = 0
+        /// mm:ss values seen on the previous read, to tell a running call timer from static
+        /// chat timestamps ("21:55", voice-message lengths) that never change.
+        var timers: [Int] = []
+        var timersRead = Date.distantPast
     }
 
     private var windows: [CGWindowID: WindowState] = [:]
@@ -66,6 +70,9 @@ final class VisualCallDetector {
     )
     /// A running mm:ss timer means the call is already connected.
     private static let timerPattern = try! NSRegularExpression(pattern: #"^\d{1,2}:\d{2}(:\d{2})?$"#)
+    /// Call windows are sparse (a name, a timer, a few buttons). A chat window read by OCR has
+    /// dozens of lines — and its history ("Video call", timestamps) looks like a call.
+    private static let maxCallWindowLines = 40
     private static let buttonNoise: Set<String> = ["mute", "unmute", "camera", "video", "screen", "share", "speaker", "микрофон", "камера", "settings"]
 
     static var canCapture: Bool { CGPreflightScreenCaptureAccess() }
@@ -189,13 +196,23 @@ final class VisualCallDetector {
         let hasCallWords = matches(Self.callWordsPattern)
         let hasIncomingWords = matches(Self.incomingPattern)
         let hasTimer = matches(Self.timerPattern)
+        let timers = lines.compactMap { Self.timerSeconds($0.text) }
+        let isTicking = Self.isTicking(now: timers, before: state.timers, elapsed: Date().timeIntervalSince(state.timersRead))
+        state.timers = timers
+        state.timersRead = Date()
 
         let newState: CallState
-        if accept != nil && (decline != nil || end != nil) {
+        if lines.count > Self.maxCallWindowLines {
+            newState = .none                                       // a chat window, not a call UI
+        } else if accept != nil && (decline != nil || end != nil) {
             newState = .incoming                                   // text buttons (Telegram)
         } else if hasIncomingWords && end == nil && !hasTimer {
             newState = .incoming                                   // icon-only ring screen (WhatsApp)
-        } else if (end != nil || decline != nil || hasTimer) && hasCallWords {
+        } else if (end != nil || decline != nil) && hasCallWords {
+            newState = .ongoing
+        } else if hasTimer && hasCallWords && (isTicking || state.state == .ongoing) {
+            // A timer alone only starts a call once it is seen running; an established call
+            // stays up on a static read so one OCR hiccup doesn't end it.
             newState = .ongoing
         } else {
             newState = .none
@@ -234,6 +251,22 @@ final class VisualCallDetector {
             onEvent?(.ongoing(id: id, bundleID: target.bundleID, caller: caller, isVideo: isVideo))
         case .none:
             onEvent?(.ended(id: id))
+        }
+    }
+
+    /// "0:14" / "1:02:03" → seconds; nil for anything else.
+    private static func timerSeconds(_ text: String) -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard timerPattern.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) != nil else { return nil }
+        return trimmed.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    /// True when some timer moved forward by about the time between the two reads.
+    private static func isTicking(now: [Int], before: [Int], elapsed: TimeInterval) -> Bool {
+        guard !before.isEmpty, elapsed < 20 else { return false }
+        let limit = Int(elapsed.rounded(.up)) + 2
+        return now.contains { current in
+            before.contains { previous in (1...limit).contains(current - previous) }
         }
     }
 

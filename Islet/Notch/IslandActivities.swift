@@ -224,7 +224,7 @@ enum TransientActivity: Equatable {
 }
 
 enum CompactActivity: Equatable {
-    case music, timer, download, call, recording
+    case music, timer, download, call, recording, dictation
 }
 
 enum IslandPresentation: Equatable {

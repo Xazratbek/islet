@@ -6,6 +6,13 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
 
+packages:
+  # Parakeet TDT 0.6B v3 speech-to-text on the Neural Engine (Core ML). Only
+  # Features/Voice/SpeechEngine.swift imports it.
+  FluidAudio:
+    url: https://github.com/FluidInference/FluidAudio.git
+    from: 0.18.4
+
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -28,12 +35,14 @@ targets:
       # The ArcFace Core ML model, added explicitly so Xcode compiles the .mlpackage
       # into ArcFace.mlmodelc (the glob above would otherwise recurse into its internals).
       - path: Islet/Resources/Models/ArcFace.mlpackage
+    dependencies:
+      - package: FluidAudio
     settings:
       base:
         PRODUCT_NAME: Islet
         PRODUCT_BUNDLE_IDENTIFIER: uz.xazratbek.Islet
-        MARKETING_VERSION: "1.2.0"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.3.0"
+        CURRENT_PROJECT_VERSION: "4"
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         DEVELOPMENT_TEAM: ""
@@ -56,6 +65,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: Personal use
         NSCalendarsFullAccessUsageDescription: Islet shows your upcoming events and meeting reminders in the notch.
+        NSMicrophoneUsageDescription: Islet transcribes your voice on this Mac for dictation, call captions and voice reminders. Audio never leaves your Mac.
         NSCameraUsageDescription: Islet uses the camera for the Mirror tab and the Face ID-style unlock animation. Frames never leave your Mac.
         NSBluetoothAlwaysUsageDescription: Islet shows a notch alert when Bluetooth devices like AirPods connect.
         NSAppleEventsUsageDescription: Islet favorites songs in Music and controls media playback in other apps.

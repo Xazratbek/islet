@@ -187,33 +187,40 @@ struct CompactCallView: View {
 
     var body: some View {
         let calls = model.calls
-        CompactRow(layout: layout) {
-            HStack(spacing: 5) {
-                Image(systemName: calls.ongoing?.isVideo == true ? "video.fill" : "phone.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                if let start = calls.ongoing?.startDate {
-                    Text(start, style: .timer)
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
+        VStack(spacing: 0) {
+            CompactRow(layout: layout) {
+                HStack(spacing: 5) {
+                    Image(systemName: calls.ongoing?.isVideo == true ? "video.fill" : "phone.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                    if let start = calls.ongoing?.startDate {
+                        Text(start, style: .timer)
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                }
+                .foregroundStyle(.green)
+            } trailing: {
+                HStack(spacing: 7) {
+                    EqualizerBars(isPlaying: true, color: .green, barCount: 3, height: 12, barWidth: 2.4)
+                    Button {
+                        calls.hangUp()
+                    } label: {
+                        Image(systemName: "phone.down.fill")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(.red))
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .help("End call")
                 }
             }
-            .foregroundStyle(.green)
-        } trailing: {
-            HStack(spacing: 7) {
-                EqualizerBars(isPlaying: true, color: .green, barCount: 3, height: 12, barWidth: 2.4)
-                Button {
-                    calls.hangUp()
-                } label: {
-                    Image(systemName: "phone.down.fill")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(.red))
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .help("End call")
+            // Live captions (Settings › Voice) appear under the notch while people talk.
+            if layout.size.height > model.state.notchSize.height + 4 {
+                CallCaptionLine()
             }
         }
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
         .contentShape(Rectangle())
         .onTapGesture { calls.showCallWindow() }
         .help(calls.ongoing?.caller ?? "Call")

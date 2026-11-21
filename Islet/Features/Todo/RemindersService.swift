@@ -73,18 +73,59 @@ final class RemindersService {
         }
     }
 
-    func add(_ title: String) {
+    @discardableResult
+    func add(_ title: String, due: Date? = nil) -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard hasAccess, !trimmed.isEmpty, let calendar = store.defaultCalendarForNewReminders() else { return }
+        guard hasAccess, !trimmed.isEmpty, let calendar = store.defaultCalendarForNewReminders() else { return false }
         let reminder = EKReminder(eventStore: store)
         reminder.title = trimmed
         reminder.calendar = calendar
+        if let due {
+            reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
+            reminder.addAlarm(EKAlarm(absoluteDate: due))
+        }
         do {
             try store.save(reminder, commit: true)
-            items.insert(Item(id: reminder.calendarItemIdentifier, title: trimmed, due: nil, color: Color(cgColor: calendar.cgColor)), at: 0)
+            items.insert(Item(id: reminder.calendarItemIdentifier, title: trimmed, due: due, color: Color(cgColor: calendar.cgColor)), at: 0)
+            return true
         } catch {
             NSSound.beep()
+            return false
         }
+    }
+
+    /// A dictated reminder: "Remind me to call Anna tomorrow at 5 pm" becomes "Call Anna",
+    /// due tomorrow 17:00. Dates are found with NSDataDetector, so they follow the system locale.
+    func addSpoken(_ text: String) -> Bool {
+        let parsed = Self.parseSpoken(text)
+        return add(parsed.title, due: parsed.due)
+    }
+
+    static func parseSpoken(_ text: String) -> (title: String, due: Date?) {
+        var title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var due: Date?
+        if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue),
+           let match = detector.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)),
+           let date = match.date, date > Date().addingTimeInterval(-60),
+           let range = Range(match.range, in: title) {
+            due = date
+            let stripped = title.replacingCharacters(in: range, with: " ")
+            // Keep the date words if removing them would leave nothing meaningful.
+            if stripped.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).count >= 3 {
+                title = stripped
+            }
+        }
+        let prefixes = ["remind me to ", "remind me ", "reminder to ", "add a reminder to ", "todo ", "to do ",
+                        "напомни мне ", "напомни ", "напоминание "]
+        let lowered = title.trimmingCharacters(in: .whitespaces).lowercased()
+        if let prefix = prefixes.first(where: { lowered.hasPrefix($0) }) {
+            title = String(title.trimmingCharacters(in: .whitespaces).dropFirst(prefix.count))
+        }
+        title = title
+            .replacingOccurrences(of: "\\s{2,}", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,;:")))
+        if let first = title.first { title = first.uppercased() + title.dropFirst() }
+        return (title.isEmpty ? text : title, due)
     }
 
     func complete(_ item: Item) {

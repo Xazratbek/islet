@@ -27,6 +27,10 @@ final class AppModel {
     let screenRecording = ScreenRecordingMonitor()
     let smc = SMCService()
     let fans = FanController()
+    /// Parakeet v3 speech-to-text, shared by dictation, call captions and voice reminders.
+    let speech: SpeechEngine
+    let dictation: DictationService
+    let captions: CallCaptionService
 
     @ObservationIgnored private(set) var hud: HUDController!
     @ObservationIgnored private let bluetooth = BluetoothService()
@@ -36,8 +40,15 @@ final class AppModel {
     @ObservationIgnored private(set) var faceUnlock: FaceUnlockCoordinator!
     @ObservationIgnored private var unlockOverlay: IslandUnlockOverlay!
     @ObservationIgnored private var callWatchTask: Task<Void, Never>?
+    @ObservationIgnored private let dictationHotkey = DictationHotkey()
+    @ObservationIgnored private var dictationHotkeyRetry: Task<Void, Never>?
 
-    private init() {}
+    private init() {
+        let speech = SpeechEngine()
+        self.speech = speech
+        dictation = DictationService(engine: speech)
+        captions = CallCaptionService(engine: speech)
+    }
 
     func start() {
         hud = HUDController(model: self)
@@ -56,6 +67,7 @@ final class AppModel {
         if fans.isHelperInstalled { fans.setAllAuto() }
 
         state.compactProvider = { [unowned self] in
+            if dictation.isActive { return .dictation }
             if calls.ongoing != nil { return .call }
             if settings.screenRecordingIndicator && screenRecording.isRecording { return .recording }
             if settings.downloadProgress && downloads.isActive { return .download }
@@ -71,6 +83,14 @@ final class AppModel {
             guard self.settings.showLyrics, self.settings.mediaEnabled, self.settings.showCompactMedia,
                   let line = self.lyrics.compactLine, !line.isEmpty else { return nil }
             return self.lyrics.compactLineWidth
+        }
+        state.compactTextWidth = { [weak self] activity in
+            guard let self else { return nil }
+            switch activity {
+            case .dictation: return CompactDictationView.textWidth(self.dictation.displayText)
+            case .call: return CallCaptionLine.textWidth(self.captions)
+            default: return nil
+            }
         }
 
         battery.onEvent = { [unowned self] event in
@@ -143,6 +163,9 @@ final class AppModel {
         hotkey.keyboardBrightnessUp = { [unowned self] in hud.adjustKeyboardBrightness(up: true) }
         hotkey.keyboardBrightnessDown = { [unowned self] in hud.adjustKeyboardBrightness(up: false) }
 
+        dictation.onReminder = { [unowned self] text in reminders.addSpoken(text) }
+        dictationHotkey.handler = { [unowned self] event in handleDictationKey(event) }
+
         if settings.mediaEnabled { nowPlaying.start(); lyrics.startLineTracking() }
         audio.start()
         battery.start()
@@ -155,6 +178,8 @@ final class AppModel {
         hotkey.apply(settings.hotkey)
         observeSettings()
         observeSpectrumDemand()
+        applyVoiceSettings()
+        observeCaptionDemand()
     }
 
     private func startOptionalServices() {
@@ -208,6 +233,8 @@ final class AppModel {
         bluetooth.stop()
         calls.stop()
         spectrum.stop()
+        dictation.cancel()
+        captions.stop()
         downloads.stop()
         screenRecording.stop()
         smc.stop()
@@ -264,6 +291,10 @@ final class AppModel {
             _ = settings.weatherFahrenheit
             _ = settings.todoEnabled
             _ = settings.hotkey
+            _ = settings.dictationEnabled
+            _ = settings.dictationKey
+            _ = settings.callCaptions
+            _ = settings.voiceReminders
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -284,5 +315,61 @@ final class AppModel {
         lyrics.update(for: nowPlaying.info)
         hud.refresh()
         hotkey.apply(settings.hotkey)
+        applyVoiceSettings()
+    }
+
+    // MARK: - Voice (Parakeet)
+
+    /// Keeps the model loaded only while a voice feature is on, and the dictation key armed.
+    private func applyVoiceSettings() {
+        settings.anyVoiceFeature ? speech.prepare() : speech.unload()
+        let key: DictationKey = settings.dictationEnabled || settings.voiceReminders ? settings.dictationKey : .off
+        dictationHotkeyRetry?.cancel()
+        if !dictationHotkey.apply(key) {
+            // The event tap needs Accessibility; arm it as soon as that's granted.
+            IsletLog.write("voice", "dictation key waiting for Accessibility")
+            dictationHotkeyRetry = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3))
+                    guard let self else { return }
+                    if self.dictationHotkey.apply(key) { return }
+                }
+            }
+        }
+        if !settings.dictationEnabled && dictation.target == .paste { dictation.cancel() }
+    }
+
+    private func handleDictationKey(_ event: DictationHotkey.Event) {
+        switch event {
+        case .press(let reminder):
+            let target: DictationService.Target = reminder ? .reminder : .paste
+            guard target == .reminder ? settings.voiceReminders : settings.dictationEnabled else {
+                dictationHotkey.clearLatch()
+                return
+            }
+            // The text goes to the app under the island, so get the panel out of the way.
+            if state.isExpanded { state.collapse() }
+            dictation.start(target: target)
+        case .shift:
+            if settings.voiceReminders { dictation.setTarget(.reminder) }
+        case .latch:
+            dictation.latch()
+            if !dictation.isListening { dictationHotkey.clearLatch() }
+        case .release:
+            dictation.finish()
+        case .cancel:
+            dictationHotkey.clearLatch()
+            dictation.cancel()
+        }
+    }
+
+    /// Captions run while a call is in progress and the feature is on.
+    private func observeCaptionDemand() {
+        withObservationTracking {
+            let call = settings.callCaptions ? calls.ongoing : nil
+            captions.update(call: call, includeMe: settings.callCaptionsIncludeMe)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeCaptionDemand() }
+        }
     }
 }

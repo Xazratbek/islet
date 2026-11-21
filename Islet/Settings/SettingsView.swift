@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance, media, hud, notifications, faceID, battery, widgets, permissions, about
+    case general, appearance, media, hud, notifications, voice, faceID, battery, widgets, permissions, about
 
     var id: Self { self }
 
@@ -13,6 +13,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .media: "Media"
         case .hud: "HUD"
         case .notifications: "Notifications"
+        case .voice: "Voice"
         case .faceID: "Face ID & Lock"
         case .battery: "Battery"
         case .widgets: "Widgets"
@@ -28,6 +29,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .media: "music.note"
         case .hud: "speaker.wave.2"
         case .notifications: "bell.badge"
+        case .voice: "waveform"
         case .faceID: "faceid"
         case .battery: "battery.75percent"
         case .widgets: "square.grid.2x2"
@@ -113,6 +115,7 @@ struct SettingsView: View {
         case .media: MediaSettingsPane()
         case .hud: HUDSettingsPane()
         case .notifications: NotificationSettingsPane()
+        case .voice: VoiceSettingsPane()
         case .faceID: FaceIDSettingsPane()
         case .battery: BatterySettingsPane()
         case .widgets: WidgetSettingsPane()

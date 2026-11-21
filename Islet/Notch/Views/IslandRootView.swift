@@ -74,6 +74,8 @@ private struct IslandContent: View {
             CompactCallView(layout: layout)
         case .compact(.recording):
             CompactRecordingView(layout: layout)
+        case .compact(.dictation):
+            CompactDictationView(layout: layout)
         case .faceSetup:
             FaceSetupView(layout: layout)
         case .peek:

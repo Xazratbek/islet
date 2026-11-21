@@ -22,6 +22,8 @@ final class NotchStateManager {
     @ObservationIgnored var compactProvider: () -> CompactActivity? = { nil }
     /// Rendered width of the current lyric line, when the compact music island should size to it.
     @ObservationIgnored var compactMusicLyricWidth: () -> CGFloat? = { nil }
+    /// Rendered width of the text line under the notch for dictation / call captions, when shown.
+    @ObservationIgnored var compactTextWidth: (CompactActivity) -> CGFloat? = { _ in nil }
     @ObservationIgnored private var queue: [(activity: TransientActivity, date: Date)] = []
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
     @ObservationIgnored private var overlayTask: Task<Void, Never>?
@@ -245,7 +247,11 @@ final class NotchStateManager {
         case .compact(.download):
             return compact(side: 58)
         case .compact(.call):
-            return compact(side: 76)
+            guard let width = compactTextWidth(.call) else { return compact(side: 76) }
+            return textStrip(width: width, minSide: 76)
+        case .compact(.dictation):
+            guard let width = compactTextWidth(.dictation) else { return compact(side: 62) }
+            return textStrip(width: width, minSide: 62)
         case .compact(.recording):
             return compact(side: 70)
         case .peek:
@@ -300,6 +306,15 @@ final class NotchStateManager {
             topRadius: 6,
             bottomRadius: min(16, notchSize.height / 2),
             sideWidth: side
+        )
+    }
+
+    /// Compact activity plus one line of text under the notch; widens to fit the text.
+    private func textStrip(width: CGFloat, minSide: CGFloat) -> IslandLayout {
+        let side = min(300, max(minSide, (width + 48 - notchSize.width) / 2))
+        return IslandLayout(
+            size: CGSize(width: notchSize.width + side * 2, height: notchSize.height + 26),
+            topRadius: 8, bottomRadius: 22, sideWidth: side
         )
     }
 
