@@ -1,10 +1,35 @@
-# Islet
+<p align="center">
+  <img src="Islet/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" alt="Islet icon">
+</p>
+
+<h1 align="center">Islet</h1>
+
+<p align="center">
+  <a href="https://github.com/Xazratbek/islet/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Xazratbek/islet"></a>
+  <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-black">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-notch-black">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
 Islet is a native SwiftUI app for macOS that turns the MacBook notch into an iPhone-style Dynamic Island.
 
 The notch shows one island at a time. It expands for incoming calls, notifications, and volume or brightness changes. When nothing new is happening, it stays compact and shows whatever is running in the background, such as music, a download, a screen recording, or a timer. Hover over it or click it to open the full panel.
 
-> **Personal project.** Islet uses private macOS APIs and runs with App Sandbox and Hardened Runtime turned off. It is not on the App Store and never will be. A macOS update can break any of these features without warning.
+> **Before you install.** Islet is a personal project. It uses private macOS APIs and runs with App Sandbox and Hardened Runtime turned off, so it can't be on the App Store, and a macOS update can break any feature without warning. The downloads are not notarized by Apple.
+
+[Install](#install) · [Features](#features) · [Permissions](#permissions) · [Privacy and security](#privacy-and-security) · [Build from source](#build-from-source) · [Contributing](#contributing)
+
+## Install
+
+1. Download the zip from the [latest release](https://github.com/Xazratbek/islet/releases/latest), unzip it and move `Islet.app` to `/Applications`.
+2. The app is signed with a self-signed certificate and is not notarized, so remove the quarantine flag before the first launch:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Islet.app
+   ```
+   Only do this for an app you trust. You can also [build it yourself](#build-from-source).
+3. Open Islet and grant what you need in **Settings › Permissions**.
+
+You need a MacBook with a notch, Apple Silicon and macOS 26 (Tahoe) or later.
 
 ## Features
 
@@ -41,17 +66,12 @@ The notch shows one island at a time. It expands for incoming calls, notificatio
 - Three styles: Island, Minimal, and Classic. The island can live on the built-in display or on the primary display.
 - A global keyboard shortcut toggles the island.
 
-## Requirements
+## Build from source
 
-- A MacBook with a notch. The notch doesn't exist in the Simulator, so Islet has to run on real hardware.
-- macOS 26 (Tahoe) or later
-- Xcode 26 or later
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
-
-## Build and run
+You need Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The notch doesn't exist in the Simulator, so run Islet on real hardware.
 
 ```bash
-git clone git@github.com:Xazratbek/islet.git
+git clone https://github.com/Xazratbek/islet.git
 cd islet
 scripts/build.sh Debug --run          # build and run from build/
 scripts/build.sh Release --install    # build, install to /Applications, relaunch
@@ -87,6 +107,22 @@ Each feature asks only for the access it needs:
 
 The first time you use fan control, macOS asks for your administrator password once. This installs a small setuid-root helper at `/Library/Application Support/Islet/IsletFanHelper`, because writing to the SMC requires root. A built-in watchdog switches the fans back to automatic when the temperature gets too high, when Islet quits, and on the next launch after a crash.
 
+## Privacy and security
+
+Islet has no accounts, analytics or telemetry. It goes online only for these:
+
+| Service | What is sent |
+| --- | --- |
+| [LRCLIB](https://lrclib.net), NetEase Cloud Music | Details of the current track, to find lyrics |
+| [Open-Meteo](https://open-meteo.com) | Your approximate location or chosen city, for weather |
+| Hugging Face (through FluidAudio) | Nothing about you. Downloads the speech model on first use |
+
+Know these risks before you turn the features on:
+
+- **Face unlock is not Touch ID.** It uses an ordinary 2D camera. The liveness checks make spoofing harder, not impossible. It also stores your login password (encrypted, in the Keychain) and types it for you.
+- **The fan helper is setuid-root.** Any process running on your Mac can call it to set fan speeds within the hardware's own minimum and maximum, or return them to automatic. To remove it: `sudo rm "/Library/Application Support/Islet/IsletFanHelper"`.
+- **Full Disk Access is broad.** Islet uses it to read the notification database, but macOS grants access to much more than that.
+
 ## How it works
 
 - **One state machine.** `NotchStateManager` decides what the island shows: compact, transient, expanded, or closed. Its priority queue keeps activities from competing with each other.
@@ -113,3 +149,13 @@ tail -f ~/Library/Application\ Support/Islet/{faceid,calls,notif,hud}.log
 - Face unlock is ported from [jonnyoo/glance](https://github.com/jonnyoo/glance) (MIT License). The ArcFace model and the unlock animations come from there too.
 - Lyrics come from [LRCLIB](https://lrclib.net), with NetEase Cloud Music as a fallback.
 - Weather comes from [Open-Meteo](https://open-meteo.com).
+
+## Contributing
+
+Issues and pull requests are welcome. There is no test suite, so say which Mac and macOS version you tried your change on. If you add a private API, keep it behind a single file.
+
+## License
+
+Islet's source code is under the [MIT License](LICENSE).
+
+The bundled ArcFace face-recognition model is **for non-commercial research use only**. See [third-party notices](THIRD_PARTY_NOTICES.md).

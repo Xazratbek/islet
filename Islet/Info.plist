@@ -35,7 +35,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Islet uses the camera for the Mirror tab and the Face ID-style unlock animation. Frames never leave your Mac.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Personal use</string>
+	<string>© 2026 Khazratbek. MIT License.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Islet uses your approximate location to show local weather.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

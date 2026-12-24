@@ -41,8 +41,8 @@ targets:
       base:
         PRODUCT_NAME: Islet
         PRODUCT_BUNDLE_IDENTIFIER: uz.xazratbek.Islet
-        MARKETING_VERSION: "1.3.0"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.3.1"
+        CURRENT_PROJECT_VERSION: "5"
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         DEVELOPMENT_TEAM: ""
@@ -63,7 +63,7 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSHumanReadableCopyright: Personal use
+        NSHumanReadableCopyright: "© 2026 Khazratbek. MIT License."
         NSCalendarsFullAccessUsageDescription: Islet shows your upcoming events and meeting reminders in the notch.
         NSMicrophoneUsageDescription: Islet transcribes your voice on this Mac for dictation, call captions and voice reminders. Audio never leaves your Mac.
         NSCameraUsageDescription: Islet uses the camera for the Mirror tab and the Face ID-style unlock animation. Frames never leave your Mac.

@@ -11,6 +11,7 @@
 // index, and clamps the RPM to the fan's own reported F<i>Mn..F<i>Mx so it can't be driven out of
 // range. Nothing else is writable through it.
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,6 +102,8 @@ int main(int argc, char **argv) {
         int idx = atoi(argv[2]);
         float rpm = atof(argv[3]);
         if (idx < 0 || idx > 7) { fprintf(stderr, "bad fan index\n"); rc = 5; goto done; }
+        // NaN would slip past the min/max clamp below.
+        if (!isfinite(rpm)) { fprintf(stderr, "bad rpm\n"); rc = 6; goto done; }
 
         char k[8];
         float mn = 0, mx = 100000;

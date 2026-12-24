@@ -46,9 +46,12 @@ final class FanController {
             lastMessage = "Fan helper is missing from the app bundle."
             return false
         }
-        let shell = "mkdir -p '\(Self.installDir)' && cp '\(bundledPath)' '\(Self.installedPath)' "
+        // The bundle can sit anywhere, so its path is untrusted input to a root shell.
+        let quotedSource = "'" + bundledPath.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let shell = "mkdir -p '\(Self.installDir)' && cp \(quotedSource) '\(Self.installedPath)' "
             + "&& chown root:wheel '\(Self.installedPath)' && chmod 4755 '\(Self.installedPath)'"
-        let source = "do shell script \"\(shell.replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+        let escaped = shell.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let source = "do shell script \"\(escaped)\" with administrator privileges"
         var error: NSDictionary?
         NSAppleScript(source: source)?.executeAndReturnError(&error)
         if let error {
